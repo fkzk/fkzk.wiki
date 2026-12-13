@@ -259,18 +259,26 @@ public class LastNewYearsDayProvider
 ```csharp
 public class ReportGenerator
 {
-    private ILogger _logger;
+    private ILogger logger;
 
     public ReportGenerator(ILogger logger)
     {
-        _logger = logger;
+        this.logger = logger;
     }
 
     public void Generate()
     {
         // 受け取った依存のプロパティを上書きしてしまっている
-        _logger.LogLevel = LogLevel.Info;
-        _logger.Log("Report generated");
+        var originalLogLevel = logger.LogLevel;
+        try {
+            logger.LogLevel = LogLevel.Info;
+            logger.Log("Report generated");
+        }
+        finally
+        {
+            // 設定を戻すための仕組みも必要
+            logger.LogLevel = originalLogLevel;
+        }
     }
 }
 ```
@@ -281,17 +289,17 @@ public class ReportGenerator
 public class ReportGenerator
 {
     // readonlyで再代入も防止
-    private readonly ILogger _logger;
+    private readonly ILogger logger;
 
     public ReportGenerator(ILogger logger)
     {
-        _logger = logger;
+        this.logger = logger;
     }
 
     public void Generate()
     {
         // 受け取った依存をそのまま使用
-        _logger.Log("Report generated");
+        logger.Log("Report generated");
     }
 }
 ```
@@ -306,20 +314,20 @@ public class ReportGenerator
 public class ReportService
 {
     // 依存は外部からもらうが、コンストラクタではなくセッターで受け取る
-    private IReportRepository _repository;
+    private IReportRepository repository;
 
     public ReportService() { }
 
     // セッターから依存を受け取る → 必須依存を“後から”セットしている
     public void SetRepository(IReportRepository repository)
     {
-        _repository = repository;
+        this.repository = repository;
     }
 
     public void Generate(Report report)
     {
         // new や ServiceLocator、再代入もないので原則1～3はクリア
-        _repository.SaveReport(report);
+        repository.SaveReport(report);
     }
 }
 ```
@@ -329,18 +337,18 @@ public class ReportService
 ```csharp
 public class ReportService
 {
-    private readonly IReportRepository _repository;
+    private readonly IReportRepository repository;
 
     // 必須依存はコンストラクタでまとめて受け取る
     public ReportService(IReportRepository repository)
     {
-        _repository = repository;
+        this.repository = repository;
     }
 
     // 毎回変化する依存はメソッド引数でその場限り受け取る
     public void Generate(Report report)
     {
-        _repository.SaveReport(report);
+        repository.SaveReport(report);
     }
 }
 ```
