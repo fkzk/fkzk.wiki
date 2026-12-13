@@ -254,9 +254,96 @@ public class LastNewYearsDayProvider
 
 ## 原則3. 改造するな、そのまま使え
 
+違反例：受け取った依存をカスタマイズして使用
+
+```csharp
+public class ReportGenerator
+{
+    private ILogger _logger;
+
+    public ReportGenerator(ILogger logger)
+    {
+        _logger = logger;
+    }
+
+    public void Generate()
+    {
+        // 受け取った依存のプロパティを上書きしてしまっている
+        _logger.LogLevel = LogLevel.Info;
+        _logger.Log("Report generated");
+    }
+}
+```
+
+改善例：受け取った依存をそのまま使用
+
+```csharp
+public class ReportGenerator
+{
+    // readonlyで再代入も防止
+    private readonly ILogger _logger;
+
+    public ReportGenerator(ILogger logger)
+    {
+        _logger = logger;
+    }
+
+    public void Generate()
+    {
+        // 受け取った依存をそのまま使用
+        _logger.Log("Report generated");
+    }
+}
+```
+
 （執筆中）受け取った依存を改変するなという話。
 
 ## 原則4. 最初にもらえ、無理ならその場限り受け取れ
+
+違反例：コンストラクタで受け取れる依存を後からセッターで受け取る設計
+
+```csharp
+public class ReportService
+{
+    // 依存は外部からもらうが、コンストラクタではなくセッターで受け取る
+    private IReportRepository _repository;
+
+    public ReportService() { }
+
+    // セッターから依存を受け取る → 必須依存を“後から”セットしている
+    public void SetRepository(IReportRepository repository)
+    {
+        _repository = repository;
+    }
+
+    public void Generate(Report report)
+    {
+        // new や ServiceLocator、再代入もないので原則1～3はクリア
+        _repository.SaveReport(report);
+    }
+}
+```
+
+改善例：必須依存はコンストラクタでまとめて受け取る
+
+```csharp
+public class ReportService
+{
+    private readonly IReportRepository _repository;
+
+    // 必須依存はコンストラクタでまとめて受け取る
+    public ReportService(IReportRepository repository)
+    {
+        _repository = repository;
+    }
+
+    // 毎回変化する依存はメソッド引数でその場限り受け取る
+    public void Generate(Report report)
+    {
+        _repository.SaveReport(report);
+    }
+}
+```
 
 （執筆中）可能であればコンストラクタ注入すべき、できないならメソッド注入がよいという話。  
 インスタンス化されている⇒利用可能な状態というのが望ましいので、プロパティ注入は最終手段。
